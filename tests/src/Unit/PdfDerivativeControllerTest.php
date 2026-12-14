@@ -23,13 +23,22 @@ use Symfony\Component\HttpFoundation\Request;
  */
 final class PdfDerivativeControllerTest extends TestCase {
 
+  /**
+   * Checks delivery and rejects stale sources.
+   */
   public function testPdfDeliveryAndStaleSource(): void {
     $lock = $this->createMock(LockBackendInterface::class);
     $lock->method('acquire')->willReturn(TRUE);
     $container = new ContainerBuilder();
     $container->set('lock', $lock);
     $state = $this->createMock(StateInterface::class);
-    $state->method('get')->willReturn(['operation' => str_repeat('a', 32), 'source_changed' => 0, 'source_size' => 0, 'original_media' => '', 'original_file' => '']);
+    $state->method('get')->willReturn([
+      'operation' => str_repeat('a', 32),
+      'source_changed' => 0,
+      'source_size' => 0,
+      'original_media' => '',
+      'original_file' => '',
+    ]);
     $container->set('state', $state);
     \Drupal::setContainer($container);
     $field = $this->getMockBuilder(FieldItemList::class)->disableOriginalConstructor()->onlyMethods(['__get'])->getMock();

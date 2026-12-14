@@ -22,6 +22,9 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  */
 final class ScribePdfDerivativeTest extends TestCase {
 
+  /**
+   * Checks an existing original is preserved before processing.
+   */
   public function testExistingOriginalBecomesPreservationMaster(): void {
     $node = $this->createMock(NodeInterface::class);
     $node->method('id')->willReturn('100');
@@ -67,7 +70,15 @@ final class ScribePdfDerivativeTest extends TestCase {
     $container->set('islandora_scribe.integration', (new \ReflectionClass(Integration::class))->newInstanceWithoutConstructor());
     \Drupal::setContainer($container);
     $action = (new \ReflectionClass(ScribePdfDerivative::class))->newInstanceWithoutConstructor();
-    foreach (['utils' => $utils, 'mediaSource' => $mediaSource, 'configuration' => ['queue' => 'islandora-scribe-pdf', 'mimetype' => 'application/pdf']] as $name => $value) {
+    $properties = [
+      'utils' => $utils,
+      'mediaSource' => $mediaSource,
+      'configuration' => [
+        'queue' => 'islandora-scribe-pdf',
+        'mimetype' => 'application/pdf',
+      ],
+    ];
+    foreach ($properties as $name => $value) {
       (new \ReflectionProperty($action, $name))->setValue($action, $value);
     }
     $data = (new \ReflectionMethod($action, 'generateData'))->invoke($action, $node);
