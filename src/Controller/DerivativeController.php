@@ -45,4 +45,71 @@ final class DerivativeController extends MediaSourceController {
     }
   }
 
+  /**
+   * Store a PDF against a still-current source without overwriting the master.
+   */
+  public function receivePdf(string $operation, NodeInterface $node, MediaTypeInterface $media_type, TermInterface $taxonomy_term, string $source, string $source_file, Request $request): Response {
+    $key = 'islandora_scribe:pdf:' . $node->id();
+    $lock = \Drupal::lock();
+    if (!$lock->acquire($key, 3600)) {
+      return new Response('', 409);
+    }
+    try {
+      $location = 'private://derivatives/scribe-pdf/' . $node->id() . '/' . $operation . '.pdf';
+      if ($media_type->id() !== 'document' || $taxonomy_term->get('field_external_uri')->uri !== 'http://pcdm.org/use#OriginalFile' ||
+          $request->headers->get('Content-Location') !== $location ||
+          strtolower(trim(explode(';', $request->headers->get('Content-Type', ''))[0])) !== 'application/pdf') {
+        return new Response('', 400);
+      }
+      $masterTerm = $this->utils->getTermForUri('http://pcdm.org/use#PreservationMasterFile');
+      $originalTerm = $this->utils->getTermForUri('http://pcdm.org/use#OriginalFile');
+      if (!$masterTerm || !$originalTerm) {
+        return new Response('', 409);
+      }
+      $master = $this->utils->getMediaWithTerm($node, $masterTerm);
+      $original = $this->utils->getMediaWithTerm($node, $originalTerm);
+      $originalFile = $original ? $this->service->getSourceFile($original) : NULL;
+      if ($originalFile && $originalFile->getFileUri() === $location) {
+        return new Response('', 204);
+      }
+      $reservation = \Drupal::state()->get($key);
+      if (!is_array($reservation) || ($reservation['operation'] ?? '') !== $operation ||
+          ($reservation['original_media'] ?? '') !== ($original ? (string) $original->id() : '') ||
+          ($reservation['original_file'] ?? '') !== ($originalFile ? (string) $originalFile->id() : '') ||
+          ($reservation['original_changed'] ?? NULL) !== ($originalFile ? $originalFile->getChangedTime() : NULL) ||
+          ($reservation['original_size'] ?? NULL) !== ($originalFile ? $originalFile->getSize() : NULL)) {
+        return new Response('', 409);
+      }
+      $masterFile = $master ? $this->service->getSourceFile($master) : NULL;
+      $expected = $masterFile && $masterFile->getMimeType() === 'application/pdf' ? $master : $original;
+      $expectedFile = $expected ? $this->service->getSourceFile($expected) : NULL;
+      if (!$expected || !$expectedFile || (string) $expected->id() !== $source || (string) $expectedFile->id() !== $source_file ||
+          ($reservation['source_changed'] ?? NULL) !== $expectedFile->getChangedTime() ||
+          ($reservation['source_size'] ?? NULL) !== $expectedFile->getSize() ||
+          ($master && $original && $master->id() === $original->id())) {
+        return new Response('', 409);
+      }
+      $stream = $request->getContent(TRUE);
+      if (fread($stream, 5) !== '%PDF-' || fseek($stream, 0) !== 0) {
+        return new Response('', 400);
+      }
+      if ($original) {
+        if ($original->bundle() !== 'document') {
+          return new Response('', 409);
+        }
+        $this->service->putToMedia($original, 'field_media_document', $stream, 'application/pdf', $location);
+      }
+      else {
+        $this->service->putToNode($node, $media_type, $originalTerm, $stream, 'application/pdf', $location);
+      }
+      return new Response('', 204);
+    }
+    catch (\Throwable $e) {
+      return new Response('', 503);
+    }
+    finally {
+      $lock->release($key);
+    }
+  }
+
 }
