@@ -40,7 +40,9 @@ final class ScribePdfDerivativeTest extends TestCase {
     $media->method('id')->willReturn('11');
     $media->method('uuid')->willReturn('12345678-1234-1234-1234-123456789abc');
     $media->method('get')->with('field_media_use')->willReturn($uses);
-    $media->expects(self::once())->method('set')->with('field_media_use', [['target_id' => '5'], ['target_id' => 9]]);
+    $media->expects(self::once())->method('set')->with('field_media_use', [
+      ['target_id' => '5'], ['target_id' => 4], ['target_id' => 9],
+    ]);
     $media->expects(self::once())->method('save');
     $file = $this->createMock(FileInterface::class);
     $file->method('id')->willReturn('22');
@@ -60,7 +62,7 @@ final class ScribePdfDerivativeTest extends TestCase {
     $lock = $this->createMock(LockBackendInterface::class);
     $lock->method('acquire')->willReturn(TRUE);
     $state = $this->createMock(StateInterface::class);
-    $state->expects(self::once())->method('set')->with('islandora_scribe:pdf:100', self::callback(fn($value) => $value['original_media'] === '' && $value['original_file'] === ''));
+    $state->expects(self::once())->method('set')->with('islandora_scribe:pdf:100', self::callback(fn($value) => $value['original_media'] === '11' && $value['original_file'] === '22'));
     $url = $this->createMock(UrlGeneratorInterface::class);
     $url->method('generateFromRoute')->willReturn('https://example.test/callback');
     $container = new ContainerBuilder();

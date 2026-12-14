@@ -272,7 +272,9 @@ PDFs are never attached automatically.
 
 The **Generate searchable PDF using Scribe** node action preserves an existing
 PDF Original File as a Preservation Master when one does not already exist.
-It uses an existing PDF Preservation Master when available. Scribe processes
+The source remains an Original File while processing; after successful delivery
+it becomes preservation-only and the new PDF becomes the Original File. It
+uses an existing PDF Preservation Master when available. Scribe processes
 the rendered pages as one ordered item using automatic context selection;
 mergepdf assembles their hOCR and images into a new Original File. The
 Preserve deployment then creates the optional cover-page Service File and

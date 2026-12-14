@@ -85,15 +85,29 @@ final class DerivativeController extends MediaSourceController {
       $expectedFile = $expected ? $this->service->getSourceFile($expected) : NULL;
       if (!$expected || !$expectedFile || (string) $expected->id() !== $source || (string) $expectedFile->id() !== $source_file ||
           ($reservation['source_changed'] ?? NULL) !== $expectedFile->getChangedTime() ||
-          ($reservation['source_size'] ?? NULL) !== $expectedFile->getSize() ||
-          ($master && $original && $master->id() === $original->id())) {
+          ($reservation['source_size'] ?? NULL) !== $expectedFile->getSize()) {
         return new Response('', 409);
       }
       $stream = $request->getContent(TRUE);
       if (fread($stream, 5) !== '%PDF-' || fseek($stream, 0) !== 0) {
         return new Response('', 400);
       }
-      if ($original) {
+      if ($master && $original && $master->id() === $original->id()) {
+        // Keep the preservation source visible until the replacement is ready.
+        // Roll back the media-use change if saving the replacement fails.
+        $transaction = $this->database->startTransaction();
+        try {
+          $uses = array_values(array_filter($master->get('field_media_use')->getValue(), fn($item) => (int) $item['target_id'] !== (int) $originalTerm->id()));
+          $master->set('field_media_use', $uses);
+          $master->save();
+          $this->service->putToNode($node, $media_type, $originalTerm, $stream, 'application/pdf', $location);
+        }
+        catch (\Throwable $e) {
+          $transaction->rollBack();
+          throw $e;
+        }
+      }
+      elseif ($original) {
         if ($original->bundle() !== 'document') {
           return new Response('', 409);
         }

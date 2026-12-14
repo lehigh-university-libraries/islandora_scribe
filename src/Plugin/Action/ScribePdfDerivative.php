@@ -50,27 +50,16 @@ final class ScribePdfDerivative extends AbstractGenerateDerivative {
       }
       $master = $this->utils->getMediaWithTerm($entity, $masterTerm);
       $original = $this->utils->getMediaWithTerm($entity, $originalTerm);
-      if ($master && $original && $master->id() === $original->id()) {
-        if (!$this->isPdf($master)) {
-          throw new \RuntimeException('No PDF is available for Scribe.');
-        }
-        // Never let the destination update overwrite the preservation file.
-        $uses = array_values(array_filter($master->get('field_media_use')->getValue(), fn($item) => (int) $item['target_id'] !== (int) $originalTerm->id()));
-        $master->set('field_media_use', $uses);
-        $master->save();
-        $original = NULL;
-      }
       if (!$master) {
         if (!$original || !$this->isPdf($original)) {
           throw new \RuntimeException('The node has no PDF Original File.');
         }
-        // Preserve any unrelated use terms while replacing Original File.
-        $uses = array_values(array_filter($original->get('field_media_use')->getValue(), fn($item) => (int) $item['target_id'] !== (int) $originalTerm->id()));
+        // Retain the Original File until the replacement is ready to attach.
+        $uses = $original->get('field_media_use')->getValue();
         array_unshift($uses, ['target_id' => $masterTerm->id()]);
         $original->set('field_media_use', $uses);
         $original->save();
         $master = $original;
-        $original = NULL;
       }
       // A Word preservation master remains untouched. Its converted PDF
       // Original is the input until a PDF preservation master exists.
